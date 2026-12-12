@@ -1,0 +1,36 @@
+body { font-family: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif; margin: 32px 24px; color: #082f28; background: #f4f5ed; }
+.wrap { max-width: 840px; margin: 0 auto; }
+h1 { margin: 0 0 8px; font-size: 28px; }
+p.sub { color: #555; margin-top: 0; }
+.card { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 22px; margin: 16px 0; }
+label { display:block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+input[type=text], input[type=url], input[type=password], textarea, select { width: 100%; padding: 10px; border: 1px solid #bbb; border-radius: 6px; box-sizing: border-box; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+button { background: #176653; color: white; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; margin-right: 8px; }
+button:disabled { opacity: .6; cursor: wait; }
+pre { background: #f2f2f2; padding: 12px; border-radius: 6px; overflow: auto; font-size: 12px; max-height: 360px; }
+.muted { color: #666; font-size: 13px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+summary {cursor:pointer;font-weight:600;padding:8px 0}
+h2 {font-size:20px;margin:0 0 12px}
+textarea {resize:vertical;font:inherit}
+#help label {margin:15px 0 6px}
+@media(max-width:650px){.row,.grid{grid-template-columns:1fr}body{margin:12px}}
+header {font-weight:700; display:flex; align-items:center; gap:10px; margin-bottom:32px}
+.mark {font:italic 900 26px system-ui; letter-spacing:-2px; color:#176653}
+.sample {background:#082f28; color:#fff; padding:22px; display:flex; align-items:center; gap:18px; justify-content:space-between; border-radius:12px}
+.sample p {margin:6px 0 0; color:#d8e9df; font-size:14px}
+.sample button {background:#c4f982; color:#082f28; white-space:nowrap; margin:0}
+button:hover {filter:brightness(1.1)}
+input,button,select,textarea {font:inherit; max-width:100%; accent-color:#176653}
+button {font-size:14px; font-weight:600}
+textarea {display:block; margin-bottom:10px}
+input[type=file] {font-size:14px}
+summary {margin-top:8px}
+details.card > summary {font-size:20px; margin:0}
+.grid > div,.row > div {min-width:0}
+.muted, [role=status] {overflow-wrap:anywhere; line-height:1.5}
+.pill {display:inline-block; padding:3px 10px; border-radius:999px; margin-left:8px; background:#e2f5d5; color:#176653; font-size:14px}
+#planCard, #resultCard {scroll-margin:24px}
+#resultOut {white-space:pre-wrap}
+@media(max-width:600px) { .sample {flex-direction:column;align-items:start} button {margin-bottom:8px} }

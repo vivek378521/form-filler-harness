@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Form Filler Harness</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header><span class="mark" aria-hidden="true">///</span> Form Filler Harness</header>
+  <h1>Application workspace</h1>
+  <p class="sub">Prepare a form with your saved profile, then review it in the browser.</p>
+  <section class="sample">
+    <div><strong>Try a sample application</strong>
+    <p>Use Jane Doe’s local files. No API key or personal details needed.</p></div>
+    <button type="button" id="sampleBtn" onclick="inspectForm(true)">Try sample</button>
+  </section>
+  <p id="sampleStatus" role="status"></p>
+  <details class="card" open>
+    <summary>Your profile</summary>
+    <div class="row">
+      <div><label for="resume">Résumé</label><p id="resumeName" class="muted"></p><input id="resume" type="file" accept=".pdf,.docx,.txt,.md"></div>
+      <div><label for="cover">Cover letter</label><p id="coverName" class="muted"></p><input id="cover" type="file" accept=".pdf,.docx,.txt,.md"></div>
+    </div>
+    <label for="context">Additional context</label>
+    <textarea id="context" rows="3" placeholder="Location, salary expectations, or experience to use in future applications"></textarea>
+    <button id="saveProfile" onclick="saveProfile()" disabled>Save profile</button>
+    <span id="profileStatus" class="muted" role="status"></span>
+    <details><summary>Remembered answers</summary><div id="memory"></div></details>
+  </details>
+  <div class="card">
+    <h2>Prepare an application</h2>
+    <label for="url">Form URL</label><input id="url" type="url" placeholder="https://example.com/apply">
+    <details><summary>Model settings and local folder</summary>
+    <label for="profile">Additional local profile folder (optional)</label>
+    <input id="profile" type="text" placeholder="./my_profile">
+    <div class="row">
+      <div>
+        <label>Model (Ollama or cloud)</label>
+        <input id="model" type="text" value="{{ default_model }}" />
+      </div>
+      <div>
+        <label>Base URL (OpenAI-compatible)</label>
+        <input id="baseUrl" type="text" value="{{ default_base_url }}" />
+      </div>
+    </div>
+    <label for="apiKey">API key override</label>
+    <input id="apiKey" type="password" autocomplete="off" placeholder="{{ 'Server key configured' if has_api_key else 'Enter a key for this session' }}">
+    <label style="margin-top:8px;"><input type="checkbox" id="useLlm" /> Send profile and form data to the selected model for additional answers.</label>
+    </details>
+
+    <div style="margin-top:14px;">
+      <button id="inspectBtn" onclick="inspectForm()">Inspect & Generate Plan</button>
+      <span id="status" role="status" class="muted"></span>
+    </div>
+  </div>
+
+  <div class="card" id="planCard" style="display:none;">
+    <h3 style="margin-top:0;">Plan <span id="plannerPill" class="pill"></span></h3>
+    <p class="muted" id="planMeta"></p>
+    <section id="helpBox" hidden><h2>Questions for you</h2><p class="muted">Leave any question blank to handle it in the browser. Text and dropdown answers are saved for future forms, except in sample mode.</p><div id="help"></div></section>
+    <details><summary>Plan details</summary><div class="grid">
+      <div>
+        <h4>Planned actions</h4>
+        <pre id="planOut"></pre>
+      </div>
+      <div>
+        <h4>Detected fields</h4>
+        <pre id="fieldsOut"></pre>
+      </div>
+    </div>
+    </details>
+    <div style="margin-top:10px;">
+      <label><input type="checkbox" id="pauseReview" checked /> Keep browser open for review for 5 minutes</label>
+      <label><input type="checkbox" id="doSubmit" /> Auto-submit after filling all planned actions</label>
+    </div>
+    <div style="margin-top:10px;">
+      <button id="runBtn" onclick="runPlan()">Fill Form (for review)</button>
+      <span class="muted" id="runHint">Review the application in Chromium before you submit.</span>
+    </div>
+  </div>
+
+  <div class="card" hidden id="resultCard" role="status">
+    <h3 style="margin-top:0;">Run result</h3>
+    <pre id="resultOut">(none)</pre>
+  </div>
+</div>
+
+</body>
+</html>

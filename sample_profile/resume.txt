@@ -1,0 +1,11 @@
+Jane Doe
+Software Engineer
+
+Experience
+- Acme Corp (2022-present): Built backend services in Python and Go.
+- Startup Inc (2020-2022): Full-stack development with React and Node.js.
+
+Education
+B.S. Computer Science, Example University
+
+Skills: Python, JavaScript, Go, SQL, Playwright, FastAPI

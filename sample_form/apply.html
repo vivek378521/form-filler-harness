@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sample Job Application</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font: 16px system-ui, sans-serif; max-width: 680px; margin: 32px auto; padding: 0 20px; color: #082f28; }
+    label { display: block; margin-top: 16px; font-weight: 600; }
+    input:not([type=checkbox]), select, textarea {
+      width: 100%; padding: 10px; margin-top: 6px; box-sizing: border-box;
+      border: 1px solid #b9c8c0; border-radius: 6px; font: inherit;
+    }
+    button { margin-top: 20px; padding: 12px 24px; background: #176653; border: 0; border-radius: 6px; color: white; font: inherit; cursor: pointer; }
+    #result { margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <h1>Job Application</h1>
+  <p>This local example does not send your application anywhere.</p>
+  <form id="job-form" action="/submit" method="post">
+    <label for="first_name">First Name *</label>
+    <input id="first_name" name="first_name" type="text" required />
+
+    <label for="last_name">Last Name *</label>
+    <input id="last_name" name="last_name" type="text" required />
+
+    <label for="email">Email *</label>
+    <input id="email" name="email" type="email" required />
+
+    <label for="phone">Phone</label>
+    <input id="phone" name="phone" type="tel" />
+
+    <label for="linkedin">LinkedIn URL</label>
+    <input id="linkedin" name="linkedin" type="url" />
+
+    <label for="location">Location / City</label>
+    <input id="location" name="location" type="text" />
+
+    <label for="experience">Years of Experience</label>
+    <select id="experience" name="experience">
+      <option value="">Select...</option>
+      <option value="0-1">0-1</option>
+      <option value="2-4">2-4</option>
+      <option value="5+">5+</option>
+    </select>
+
+    <label for="cover_letter">Cover Letter</label>
+    <textarea id="cover_letter" name="cover_letter" rows="5"></textarea>
+
+    <label for="resume">Resume</label>
+    <input id="resume" name="resume" type="file" />
+
+    <label><input id="consent" name="consent" type="checkbox" required /> I consent to data processing *</label>
+
+    <button id="submit-btn" type="submit">Apply</button>
+  </form>
+  <div id="result" role="status"></div>
+  <script>
+    // simulate JS-heavy form behavior
+    document.getElementById('job-form').addEventListener('submit', function(e){
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target).entries());
+      data.has_resume = !!document.getElementById('resume').files.length;
+      document.getElementById('result').textContent = 'Practice complete. No data was sent.';
+      window.__submitted = data;
+    });
+  </script>
+</body>
+</html>
