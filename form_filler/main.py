@@ -52,7 +52,7 @@ def _run_dir(run_id: str) -> Path:
 
 @app.get("/api/planner-version")
 def planner_version():
-    return {"version": 3}
+    return {"version": 4}
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -110,6 +110,7 @@ def api_inspect(
     base_url: str = Form(""),
     api_key: str = Form(""),
     additional_context: str = Form(""),
+    use_saved_context: bool = Form(True),
     use_llm: bool = Form(False),
     resume_file: UploadFile | None = File(None),
     cover_letter_file: UploadFile | None = File(None),
@@ -133,13 +134,14 @@ def api_inspect(
                 raise ValueError("Enter a full form URL including https:// or a local file URL.")
             folder.mkdir()
             with memory.connect(RUNS) as db:
-                memory.update(db, resume_file, cover_letter_file, additional_context or None)
+                memory.update(db, resume_file, cover_letter_file, None)
                 saved = memory.summary(db)
                 memory.snapshot(db, folder, profile_folder)
         profile_folder_used = str(folder)
         profile = load_profile(profile_folder_used)
         profile["previous_answers"] = saved["answers"]
-        additional_context = additional_context or saved["context"]
+        if use_saved_context and not additional_context:
+            additional_context = saved["context"]
         schema = inspect_form(url, headless=True)
         resolved_model = (model or get_default_model()).strip() if use_llm else ""
         resolved_base = (base_url or get_default_base_url()).strip() if use_llm else ""
@@ -171,7 +173,6 @@ def api_inspect(
                     "model": resolved_model,
                     "base_url": resolved_base,
                     "run_id": run_id,
-                    "additional_context": additional_context,
                     "use_llm": use_llm,
                     "sample": sample,
                 },
@@ -215,7 +216,8 @@ def save_answers(run_id: str, answers: dict[str, str] = Body(...)):
             plan = json.loads(path.read_text())
             schema = json.loads((rd / "form_schema.json").read_text())
             fields = {f["selector"]: f for f in schema["fields"]}
-            pending = {u["selector"] for u in plan["unresolved"]}
+            drafts = {d["selector"]: d["draft"] for d in plan.get("drafts", [])}
+            pending = {u["selector"] for u in plan["unresolved"]} | drafts.keys()
             profile = json.loads((rd / "profile.json").read_text())
             for selector, value in answers.items():
                 value = value.strip()
@@ -231,12 +233,17 @@ def save_answers(run_id: str, answers: dict[str, str] = Body(...)):
                     )
                 plan["actions"].append(action)
                 pending.remove(selector)
-                if not meta.get("sample") and field["type"] not in ("checkbox", "radio"):
+                if (
+                    not meta.get("sample")
+                    and field["type"] not in ("checkbox", "radio", "file")
+                    and value != drafts.get(selector)
+                ):
                     db.execute(
                         "INSERT OR REPLACE INTO answers VALUES (?, ?)",
                         (memory.question(field), value),
                     )
             plan["unresolved"] = [u for u in plan["unresolved"] if u["selector"] in pending]
+            plan["drafts"] = [d for d in plan.get("drafts", []) if d["selector"] in pending]
             generate_playwright_script(
                 url=meta["url"],
                 plan=plan,
@@ -264,7 +271,7 @@ def api_run(
         meta = json.loads((rd / "meta.json").read_text())
         profile = json.loads((rd / "profile.json").read_text())
         plan = json.loads((rd / "fill_plan.json").read_text())
-        if submit and (meta.get("sample") or plan.get("unresolved")):
+        if submit and (meta.get("sample") or plan.get("unresolved") or plan.get("drafts")):
             raise ValueError("Use review mode for samples or incomplete plans.")
         screenshot = str(rd / "result.png")
         reviewing = pause_for_review and not submit and not headless

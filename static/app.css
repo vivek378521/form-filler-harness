@@ -34,3 +34,13 @@ details.card > summary {font-size:20px; margin:0}
 #planCard, #resultCard {scroll-margin:24px}
 #resultOut {white-space:pre-wrap}
 @media(max-width:600px) { .sample {flex-direction:column;align-items:start} button {margin-bottom:8px} }
+
+#modelHint {margin-top:10px}
+button.secondary {background:#edf3ef;color:#145343}
+#drafts textarea {line-height:1.45}
+#draftBox {margin-bottom:22px}
+#plannerNotice {color:#804617}
+
+#planError {margin-top:16px; padding:16px; border-radius:8px; color:#812d22; background:#fff3ee; border:1px solid #edb9aa; overflow-wrap:anywhere}
+#planError p {margin:8px 0; line-height:1.5}
+#planError span {font-size:14px}

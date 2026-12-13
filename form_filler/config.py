@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 def _load_dotenv():
@@ -31,7 +32,11 @@ def get_default_api_key() -> str:
 
 
 def get_default_model() -> str:
-    return os.environ.get("MODEL", "gemma3:4b")
+    if os.environ.get("MODEL", "").strip():
+        return os.environ["MODEL"].strip()
+    if urlsplit(get_default_base_url()).hostname == "openrouter.ai":
+        return "openrouter/free"
+    return "gemma3:4b"
 
 
 def has_api_key() -> bool:

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Form Filler Harness</title>
   <link rel="stylesheet" href="/static/app.css">
-  <script defer src="/static/app.js"></script>
+  <script defer src="/static/app.js?v=6"></script>
 </head>
 <body>
 <div class="wrap">
@@ -25,7 +25,8 @@
       <div><label for="cover">Cover letter</label><p id="coverName" class="muted"></p><input id="cover" type="file" accept=".pdf,.docx,.txt,.md"></div>
     </div>
     <label for="context">Additional context</label>
-    <textarea id="context" rows="3" placeholder="Location, salary expectations, or experience to use in future applications"></textarea>
+    <textarea id="context" rows="3" placeholder="Tell the AI where you live, how you found the role, and anything else it should know."></textarea>
+    <p class="muted">Write in your own words. Choose Save profile to reuse this context across applications.</p>
     <button id="saveProfile" onclick="saveProfile()" disabled>Save profile</button>
     <span id="profileStatus" class="muted" role="status"></span>
     <details><summary>Remembered answers</summary><div id="memory"></div></details>
@@ -48,19 +49,31 @@
     </div>
     <label for="apiKey">API key override</label>
     <input id="apiKey" type="password" autocomplete="off" placeholder="{{ 'Server key configured' if has_api_key else 'Enter a key for this session' }}">
-    <label style="margin-top:8px;"><input type="checkbox" id="useLlm" /> Send profile and form data to the selected model for additional answers.</label>
     </details>
+    <div id="modelHint" class="muted"></div>
 
     <div style="margin-top:14px;">
-      <button id="inspectBtn" onclick="inspectForm()">Inspect & Generate Plan</button>
+      <button id="inspectBtn" onclick="inspectForm(false, true)" disabled>Inspect &amp; Draft with AI</button>
+      <button id="profileOnlyBtn" class="secondary" onclick="inspectForm()" disabled>Use profile only</button>
       <span id="status" role="status" class="muted"></span>
+      <div id="planError" role="alert" hidden>
+        <strong id="errorTitle"></strong>
+        <p id="errorDetail"></p>
+        <span>Check the model settings or retry with Inspect &amp; Draft with AI.</span>
+      </div>
     </div>
   </div>
 
   <div class="card" id="planCard" style="display:none;">
     <h3 style="margin-top:0;">Plan <span id="plannerPill" class="pill"></span></h3>
     <p class="muted" id="planMeta"></p>
-    <section id="helpBox" hidden><h2>Questions for you</h2><p class="muted">Leave any question blank to handle it in the browser. Text and dropdown answers are saved for future forms, except in sample mode.</p><div id="help"></div></section>
+    <p class="muted" id="plannerNotice" role="status" hidden></p>
+    <section id="draftBox" hidden>
+      <h2>Drafts to review</h2>
+      <p class="muted">Edit these drafts before filling. Clear any you want to skip. The harness remembers drafts you edit when you fill the form.</p>
+      <div id="drafts"></div>
+    </section>
+    <section id="helpBox" hidden><h2>Questions for you</h2><p class="muted">Leave any question blank to handle it in the browser. When you fill the form, the harness remembers your text and dropdown answers for future applications, except in sample mode.</p><div id="help"></div></section>
     <details><summary>Plan details</summary><div class="grid">
       <div>
         <h4>Planned actions</h4>

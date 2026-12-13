@@ -22,14 +22,16 @@ On Windows, use `py start.py`. The first launch creates `.venv`, installs depend
 
 1. Upload a résumé and optional cover letter. PDF, DOCX, Markdown and plain text are supported. Click **Save profile** to reuse the files.
 2. Paste a form URL. For structured contact details, open **Model settings and local folder** and enter a dedicated folder such as `./my_profile`. Use [details.json](sample_profile/details.json) as a template. Keep unrelated files out of this folder.
-3. Click **Inspect & Generate Plan**. Check **Plan details**, answer any open questions, or leave them blank to complete in the browser.
+3. Choose **Inspect & Draft with AI** to send your profile, saved answers, context and questions to the displayed endpoint. Choose **Use profile only** to stay local. Review drafts, edit them or clear any you want to skip.
 4. Click **Fill Form (for review)**. Chromium stays open for up to five minutes. Check every field and attachment before submitting. Auto-submit is off by default.
 
-The workspace saves text and dropdown answers entered for missing fields when you run the plan. Edit or forget them under **Your profile → Remembered answers**. The harness leaves checkbox choices to you.
+When you fill the form, the workspace remembers questions with your typed answers, edited drafts and dropdown choices. Unchanged AI drafts stay in the run history. AI drafting uses remembered answers for related questions, while profile-only mode matches exact questions. Edit or forget them under **Your profile → Remembered answers**. The harness leaves checkbox choices to you.
 
 ## Optional model
 
-Profile-only mode matches contact details, documents and common fields. To use a model, open **Model settings and local folder**, provide an OpenAI-compatible endpoint and model name, then enable the checkbox. Additional context such as availability or work preferences is used by the model.
+Profile-only mode matches contact details, documents and common fields. To use a model, open **Model settings and local folder**, provide an OpenAI-compatible endpoint and model name, then choose **Inspect & Draft with AI**. Write additional context such as availability or work preferences in plain language. Click **Save profile** to reuse that context in another application.
+
+OpenRouter defaults to `openrouter/free` when no model is configured. A failed model request displays the error and stops the plan. Retry or choose **Use profile only** explicitly.
 
 For Ollama, start Ollama and run `ollama pull gemma3:4b` to use the defaults. To change the defaults, copy [.env.example](.env.example) to `.env` and restart the app. Existing environment variables take priority.
 

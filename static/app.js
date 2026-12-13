@@ -1,6 +1,19 @@
 const el = id => document.getElementById(id);
 let currentRunId = null;
-let savedContext = '';
+
+// A running server may still have the retired model cached from its startup environment.
+if (el('model').value === 'nvidia/nemotron-3-super-120b-a12b:free' &&
+    /^https:\/\/openrouter\.ai\//i.test(el('baseUrl').value)) {
+  el('model').value = 'openrouter/free';
+}
+function updateModelHint() {
+  let destination;
+  try { destination = new URL(el('baseUrl').value || el('baseUrl').defaultValue).host; }
+  catch { destination = 'the configured endpoint'; }
+  el('modelHint').textContent = (el('model').value || el('model').defaultValue) + ' · AI drafting sends your profile, documents, context, saved answers and form questions to ' + destination + '.';
+}
+el('baseUrl').oninput = el('model').oninput = updateModelHint;
+updateModelHint();
 async function request(url, options) {
   const res = await fetch(url, options);
   if (!res.ok) {
@@ -60,14 +73,21 @@ async function saveProfile() {
   } finally { el('saveProfile').disabled = false; }
 }
 el('inspectBtn').disabled = true;
-request('/api/profile').then(profile => {
+let supportsDrafts = false;
+let savedContext = '';
+const profileReady = Promise.all([request('/api/profile'), request('/api/planner-version')]).then(([profile, version]) => {
+  supportsDrafts = version.version >= 4;
   showProfile(profile);
-  el('inspectBtn').disabled = el('saveProfile').disabled = false;
+  if (!supportsDrafts) {
+    el('profileStatus').textContent = 'The running server saves context on inspection and puts AI answers in Plan details. Relaunch for editable drafts.';
+  }
+  el('inspectBtn').disabled = el('profileOnlyBtn').disabled = el('saveProfile').disabled = false;
 }).catch(() => {el('profileStatus').textContent = 'Profile unavailable. Restart the app and reload this page.';});
 
 function showQuestions(plan, fields) {
   el('help').replaceChildren();
-  for (const missing of plan.unresolved) {
+  el('drafts').replaceChildren();
+  for (const missing of [...(plan.drafts || []), ...plan.unresolved]) {
     const f = fields.find(field => field.selector === missing.selector);
     if (!f) continue;
     const options = f.type === 'select' ? f.options.map(o => [o.value,o.label]) :
@@ -78,16 +98,23 @@ function showQuestions(plan, fields) {
       input.add(new Option('Choose an answer',''));
       for (const [value,label] of options) input.add(new Option(label,value));
     } else input.rows = f.tag === 'textarea' ? 3 : 1;
-    input.id = 'answer-' + el('help').children.length;
+    const draft = !options && typeof missing.draft === 'string' && missing.draft.trim();
+    const container = el(draft ? 'drafts' : 'help');
+    if (draft) {
+      input.value = missing.draft;
+      input.rows = Math.min(12, Math.ceil(input.value.length / 80) + 1);
+    }
+    input.id = container.id + '-' + container.children.length;
     input.dataset.selector = f.selector;
     const label = document.createElement('label');
     label.htmlFor = input.id;
     label.textContent = f.labels[0] || f.name || missing.reason;
-    el('help').append(label,input);
+    container.append(label,input);
   }
   el('helpBox').hidden = !el('help').children.length;
+  el('draftBox').hidden = !el('drafts').children.length;
 }
-let currentFields = [];
+
 function updateRunOptions() {
   const submit = el('doSubmit').checked;
   el('pauseReview').disabled = submit;
@@ -98,11 +125,36 @@ function updateRunOptions() {
 }
 el('doSubmit').onchange = el('pauseReview').onchange = updateRunOptions;
 
+function showPlanError(title, message) {
+  currentRunId = null;
+  el('planCard').style.display = 'none';
+  el('resultCard').hidden = true;
+  el('status').textContent = '';
+  el('errorTitle').textContent = title;
+  el('errorDetail').textContent = message;
+  el('planError').hidden = false;
+  el('planError').scrollIntoView({block:'nearest'});
+}
+
+let currentFields = [];
 function displayPlan(plan, fields, title, sample) {
   currentFields = fields;
+  if (plan.planner_error) {
+    showPlanError('AI drafting failed', plan.planner_error);
+    return;
+  }
+  el('planError').hidden = true;
   el('planCard').style.display = 'block';
   el('plannerPill').textContent = sample ? 'Local sample' : plan.model_used || plan.planner || 'plan';
-  el('planMeta').textContent = (title || 'Form') + ' · ' + plan.actions.length + ' planned actions';
+  const draftCount = plan.drafts?.length || 0;
+  el('planMeta').textContent = (title || 'Form') + ' · ' + plan.actions.length + ' planned actions' +
+    (draftCount ? ' · ' + draftCount + ' drafts to review' : '') +
+    ' · ' + plan.unresolved.length + ' unanswered';
+  const notice = el('plannerNotice');
+  notice.textContent = (!sample && plan.planner === 'profile only' &&
+    plan.unresolved.length ?
+    'This plan used your profile only. Choose “Inspect & Draft with AI” above to start a new plan with AI answers.' : '');
+  notice.hidden = !notice.textContent;
   el('planOut').textContent = JSON.stringify(plan, null, 2);
   el('fieldsOut').textContent = JSON.stringify(fields, null, 2);
   el('doSubmit').checked = false;
@@ -117,6 +169,7 @@ async function restoreRun() {
   const id = new URLSearchParams(location.search).get('run');
   if (!id) return;
   try {
+    await profileReady;
     const saved = await request('/api/runs/' + encodeURIComponent(id));
     const meta = saved['meta.json'];
     const schema = saved['form_schema.json'];
@@ -128,12 +181,13 @@ async function restoreRun() {
 restoreRun();
 
 function busy(value) {
-  for (const id of ['inspectBtn', 'sampleBtn', 'runBtn']) el(id).disabled = value;
+  for (const id of ['inspectBtn', 'profileOnlyBtn', 'sampleBtn', 'runBtn']) el(id).disabled = value;
 }
 
-async function inspectForm(sample = false) {
+async function inspectForm(sample = false, useAI = false) {
   const status = el(sample ? 'sampleStatus' : 'status');
   el('status').textContent = el('sampleStatus').textContent = '';
+  el('planError').hidden = true;
   if (!sample && (!el('url').value.trim() || !el('url').reportValidity())) {
     status.textContent = 'Enter the form URL first.';
     el('url').focus();
@@ -154,18 +208,23 @@ async function inspectForm(sample = false) {
       fd.append('model', el('model').value);
       fd.append('base_url', el('baseUrl').value);
       fd.append('api_key', el('apiKey').value);
-      fd.append('use_llm', el('useLlm').checked);
-      if (el('context').value !== savedContext || el('resume').files.length || el('cover').files.length) {
-        if (!await saveProfile()) throw new Error('Could not save profile changes.');
+      fd.append('use_llm', String(useAI));
+      if (!supportsDrafts && savedContext && !el('context').value.trim() && !await saveProfile()) {
+        throw new Error('Could not clear the saved context.');
       }
+      fd.append('additional_context', el('context').value);
+      fd.append('use_saved_context', 'false');
+      if (el('resume').files.length) fd.append('resume_file', el('resume').files[0]);
+      if (el('cover').files.length) fd.append('cover_letter_file', el('cover').files[0]);
     }
     const data = await request('/api/inspect', {method:'POST', body:fd});
     currentRunId = data.run_id;
     displayPlan(data.plan, data.fields, data.title, data.sample);
-    status.textContent = data.planner_error || 'Plan ready for review.';
+    if (!data.plan.planner_error) status.textContent = 'Plan ready for review.';
     history.replaceState(null, '', '?run=' + encodeURIComponent(currentRunId));
   } catch (e) {
-    status.textContent = 'Error: ' + e.message;
+    if (useAI) showPlanError('Could not prepare the application', e.message);
+    else status.textContent = 'Error: ' + e.message;
   } finally {
     busy(false);
   }
@@ -185,7 +244,7 @@ async function runPlan() {
   fd.append('pause_for_review', document.getElementById('pauseReview').checked ? 'true' : 'false');
   fd.append('keep_open_ms', document.getElementById('pauseReview').checked ? '300000' : '0');
   try {
-    const answers = Object.fromEntries([...el('help').querySelectorAll('[data-selector]')]
+    const answers = Object.fromEntries([...el('planCard').querySelectorAll('[data-selector]')]
       .filter(input => input.value.trim()).map(input => [input.dataset.selector,input.value]));
     if (Object.keys(answers).length) {
       const plan = await request('/api/runs/' + currentRunId + '/answers', {

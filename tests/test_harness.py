@@ -1,4 +1,6 @@
 """Local integration checks. No server, personal profile or model required."""
+import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -7,7 +9,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from lxml import html
 
-from form_filler import main
+from form_filler import main, config
 from form_filler.profile import _extract_contact_details
 
 
@@ -109,6 +111,102 @@ class HarnessTests(unittest.TestCase):
             self.assertTrue(self.client.post("/api/run", data=request).json()["ok"])
             self.assertFalse(runner.call_args.kwargs["submit"])
         self.assertTrue((main.RUNS / run_id / "run_result.json").is_file())
+
+    def test_ai_review_and_answer_memory(self):
+        questions = [
+            "Where are you currently based?",
+            "Are you currently based in or willing to relocate to India?",
+            "Why are you interested in this role?",
+            "Describe a solution in a resource constrained setting.",
+            "Explain data engineering to a non-technical audience.",
+            "How did you hear about this opportunity?",
+            "What are your salary expectations?",
+        ]
+        schema = {
+            "title": "Engineering role",
+            "fields": [
+                dict(selector=f"#{i}", tag="textarea", type="textarea", labels=[q], required=True)
+                for i, q in enumerate(questions, 1)
+            ],
+        }
+        data = {
+            "url": "https://example.org/apply",
+            "additional_context": "I live in Pune, India and found this on a job board.",
+            "use_llm": "true",
+        }
+        with patch.object(main, "inspect_form", return_value=schema), patch(
+            "form_filler.planner.OpenAI"
+        ) as client:
+            ask = client.return_value.chat.completions.create
+            response = ask.return_value
+            response.model = "test-model"
+            response.choices[0].message.content = json.dumps(
+                {
+                    "f1": "Pune, India",
+                    "f2": "Yes, I live in India.",
+                    "f3": "My motivation",
+                    "f4": "A project",
+                    "f5": "An explanation",
+                    "f6": "Job board",
+                    "f7": None,
+                }
+            )
+            result = self.client.post("/api/inspect", data=data).json()
+            plan = result["plan"]
+            self.assertEqual(len(plan["drafts"]), 6)
+            self.assertEqual([q["selector"] for q in plan["unresolved"]], ["#7"])
+            request = json.loads(ask.call_args.kwargs["messages"][1]["content"])
+            self.assertEqual(request["additional_context"], data["additional_context"])
+            self.assertEqual(self.client.get("/api/profile").json()["context"], "")
+            run_id = result["run_id"]
+            run = {"run_id": run_id, "submit": "true"}
+            self.assertEqual(self.client.post("/api/run", data=run).status_code, 400)
+            answers = {d["selector"]: d["draft"] for d in plan["drafts"]}
+            answers.update({"#4": "My own project example", "#7": "Negotiable"})
+            path = f"/api/runs/{run_id}/answers"
+            updated = self.client.post(path, json=answers).json()
+            self.assertFalse(updated["unresolved"] or updated["drafts"])
+            self.assertEqual(len(updated["actions"]), 7)
+            expected = {questions[3]: answers["#4"], questions[6]: "Negotiable"}
+            self.assertEqual(self.client.get("/api/profile").json()["answers"], expected)
+            with patch.object(main, "run_plan", return_value={"ok": True}) as runner:
+                self.client.post("/api/run", data={"run_id": run_id, "headless": "true"})
+                self.assertEqual(runner.call_args.kwargs["plan"]["actions"], updated["actions"])
+                self.assertFalse(runner.call_args.kwargs["submit"])
+            schema["fields"][3]["labels"] = ["Tell us about a project with limited resources."]
+            self.client.post("/api/inspect", data=data)
+            followup = json.loads(ask.call_args.kwargs["messages"][1]["content"])
+            self.assertEqual(followup["profile"]["previous_answers"], expected)
+            self.assertIn("limited resources", followup["fields"]["f4"]["question"])
+            self.client.post("/api/profile/answers", json={questions[3]: ""})
+            self.assertEqual(
+                self.client.get("/api/profile").json()["answers"], {questions[6]: "Negotiable"}
+            )
+
+    def test_openrouter_default(self):
+        with patch.dict(os.environ, {"OPENAI_BASE_URL": "https://openrouter.ai/api/v1", "MODEL": ""}):
+            self.assertEqual(config.get_default_model(), "openrouter/free")
+            self.assertIn('value="openrouter/free"', self.client.get("/").text)
+            os.environ["MODEL"] = "custom"
+            self.assertEqual(config.get_default_model(), "custom")
+            os.environ["MODEL"] = ""
+            os.environ["OPENAI_BASE_URL"] = "http://localhost:11434/v1"
+            self.assertEqual(config.get_default_model(), "gemma3:4b")
+
+    def test_model_failure_is_visible(self):
+        with patch.object(main, "inspect_form", return_value=sample_schema()), patch(
+            "form_filler.planner.OpenAI"
+        ) as client:
+            client.return_value.chat.completions.create.side_effect = RuntimeError("offline")
+            result = self.client.post(
+                "/api/inspect",
+                data={
+                    "url": "https://example.org",
+                    "use_llm": "true",
+                },
+            ).json()
+            self.assertIn("offline", result["plan"]["planner_error"])
+            self.assertTrue(result["plan"]["unresolved"])
 
     def test_missing_run(self):
         self.assertEqual(self.client.get("/api/runs/missing").status_code, 404)
